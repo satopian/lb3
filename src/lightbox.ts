@@ -54,7 +54,7 @@ const DEFAULTS: Required<LightboxOptions> = {
   springOpen: SPRING_OPEN,
   springClose: SPRING_CLOSE,
   padding: 40,
-  loop: false,
+  loop: true,
   upscale: false,
   debug: false,
 };
@@ -301,7 +301,9 @@ export class Lightbox {
 
     // Listen for reduced-motion preference changes
     this.reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.reducedMotion = this.reducedMotionQuery.matches;
+    // this.reducedMotion = this.reducedMotionQuery.matches;
+    //OS･ブラウザの設定に関係なくアニメーションを表示
+    this.reducedMotion = false;
     this.reducedMotionQuery.addEventListener('change', (e) => {
       this.reducedMotion = e.matches;
     });
@@ -706,7 +708,7 @@ export class Lightbox {
     this.finishClose();
   }
 
-  private openImage(src: string, triggerEl?: HTMLElement): void {
+  private async openImage(src: string, triggerEl?: HTMLElement): Promise<void> {
     if (this.state.isOpen || this.state.isAnimating) return;
     this.debugLog('open');
 
@@ -726,7 +728,7 @@ export class Lightbox {
     this.emit('open');
 
     const thumbImg = triggerEl?.querySelector('img') as HTMLImageElement | null;
-    const thumbSrc = thumbImg?.currentSrc || thumbImg?.src || '';
+    // const thumbSrc = thumbImg?.currentSrc || thumbImg?.src || '';
     this.isTextLink = !thumbImg;
 
     if (this.isTextLink) {
@@ -746,9 +748,26 @@ export class Lightbox {
     const fromCenter =
       thumbRect.width === 0 || thumbRect.height === 0 || !this.isInViewport(thumbRect);
 
-    const cached = this.preloadCache.get(src);
-    const fullResReady = cached?.complete && cached.naturalWidth > 0;
-    const hint = this.getDimensionHint(triggerEl!);
+    // const cached = this.preloadCache.get(src);
+    // const fullResReady = cached?.complete && cached.naturalWidth > 0;
+    // const hint = this.getDimensionHint(triggerEl!);
+
+let cached = this.preloadCache.get(src);
+let fullResReady = cached?.complete && cached.naturalWidth > 0;
+
+if (!fullResReady) {
+  await this.loadImage(src);
+
+  // 読み込み中に閉じられた場合は中断
+  if (!this.state.isOpen || this.state.isClosing || this.state.currentSrc !== src) {
+    return;
+  }
+
+  cached = this.preloadCache.get(src);
+  fullResReady = cached?.complete && cached.naturalWidth > 0;
+}
+
+const hint = this.getDimensionHint(triggerEl!);
 
     // Hidden, never-loaded thumbnail with no size info: there is nothing to
     // show or size against yet, so load first like a trigger-less open.
@@ -761,14 +780,16 @@ export class Lightbox {
       ? new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0)
       : thumbRect;
 
-    this.createOverlay(thumbSrc || src);
+    // this.createOverlay(thumbSrc || src);
+    this.createOverlay(src);
     this.createChrome();
     this.computeChromeDrift(
       originRect.x + originRect.width / 2,
       originRect.y + originRect.height / 2,
     );
     document.addEventListener('keydown', this.handleKeydown);
-    this.setThumbVisibility(false);
+    // 表示後にサムイルを非表示にするかどうか
+    // this.setThumbVisibility(false);
 
     const thumbNatW = thumbImg!.naturalWidth || thumbRect.width;
     const thumbNatH = thumbImg!.naturalHeight || thumbRect.height;
@@ -795,6 +816,7 @@ export class Lightbox {
       natW = thumbNatW;
       natH = thumbNatH;
       targetRect = this.computeTargetRectFromAspectRatio(natW, natH);
+      // targetRect = this.computeTargetRect(natW, natH);
     }
 
     // Place image at final size/position, then FLIP from thumbnail
@@ -816,9 +838,9 @@ export class Lightbox {
       : this.computeFlipCrop(thumbRect, targetRect, triggerEl!, false);
 
     // Start full-res load immediately so it continues regardless of animation interrupts
-    if (thumbSrc && thumbSrc !== src) {
-      this.swapToFullRes(src);
-    }
+    // if (thumbSrc && thumbSrc !== src) {
+    //   this.swapToFullRes(src);
+    // }
 
     // Preload neighbor images BEFORE populating adjacent slides — this ensures
     // the preload cache has Image objects that setupSlideImage can attach load
@@ -1423,7 +1445,8 @@ export class Lightbox {
     this.thumbBorderRadius = this.getThumbBorderRadius(item.triggerEl);
 
     // Hide new thumbnail
-    this.setThumbVisibility(false);
+    // 表示後にサムイルを非表示にするかどうか
+    // this.setThumbVisibility(false);
 
     this.emit('navigate');
 
@@ -1552,6 +1575,7 @@ export class Lightbox {
         this.zoom.naturalWidth = natW;
         this.zoom.naturalHeight = natH;
         this.zoom.fitRect = this.computeTargetRectFromAspectRatio(natW, natH);
+        // this.zoom.fitRect = this.computeTargetRect(natW, natH);
       }
       this.positionImage(this.zoom.fitRect);
       this.swapToFullRes(item.src);
@@ -1909,8 +1933,10 @@ export class Lightbox {
    * this is false and tap-to-zoom correctly becomes tap-to-close.
    */
   private isZoomable(): boolean {
+    // クリックで等倍表示を無効化
     const { fitRect, naturalWidth, naturalHeight } = this.zoom;
     return naturalWidth > fitRect.width * 1.05 || naturalHeight > fitRect.height * 1.05;
+    // return false;
   }
 
   private getTapZoomScale(): number {
@@ -2356,6 +2382,7 @@ export class Lightbox {
       if (Math.hypot(dx, dy) < AXIS_LOCK_THRESHOLD) return;
 
       if (Math.abs(dy) > Math.abs(dx) * 1.5) {
+        //ドラッギング機能
         // Vertical wins — activate dismiss
         this.dismiss.active = true;
         this.dismiss.tracking = false;
@@ -3287,20 +3314,20 @@ export class Lightbox {
     this.chromeCaption = captionEl;
 
     // Close button
-    const close = document.createElement('button');
-    close.className = 'lightbox3-close';
-    close.setAttribute('aria-label', 'Close');
-    close.type = 'button';
-    close.innerHTML =
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
-    close.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.close();
-    });
-    close.addEventListener('pointerdown', (e) => e.stopPropagation());
-    bar.appendChild(close);
-    this.chromeClose = close;
-    this.bindPressSpring(close);
+    // const close = document.createElement('button');
+    // close.className = 'lightbox3-close';
+    // close.setAttribute('aria-label', 'Close');
+    // close.type = 'button';
+    // close.innerHTML =
+    //   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+    // close.addEventListener('click', (e) => {
+    //   e.stopPropagation();
+    //   this.close();
+    // });
+    // close.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // bar.appendChild(close);
+    // this.chromeClose = close;
+    // this.bindPressSpring(close);
 
     // Stop clicks on the chrome bar (e.g. caption links) from reaching the
     // backdrop, which would close the lightbox.
@@ -3319,7 +3346,8 @@ export class Lightbox {
       prev.setAttribute('aria-label', 'Previous image');
       prev.type = 'button';
       prev.innerHTML =
-        '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="12,4 6,10 12,16"/></svg>';
+        '<svg viewBox="0 0 32 46" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><polyline points="24,8 9,23 24,38"/></svg>';
+      // '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="12,4 6,10 12,16"/></svg>';
       prev.addEventListener('click', (e) => {
         e.stopPropagation();
         this.prev();
@@ -3334,7 +3362,8 @@ export class Lightbox {
       next.setAttribute('aria-label', 'Next image');
       next.type = 'button';
       next.innerHTML =
-        '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="8,4 14,10 8,16"/></svg>';
+        // '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="8,4 14,10 8,16"/></svg>';
+        '<svg viewBox="0 0 32 46" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><polyline points="8,8 23,23 8,38"/></svg>';
       next.addEventListener('click', (e) => {
         e.stopPropagation();
         this.next();
@@ -3660,7 +3689,9 @@ export class Lightbox {
       const thumbImg = item.triggerEl.querySelector('img') as HTMLImageElement | null;
       const natW = thumbImg?.naturalWidth || 400;
       const natH = thumbImg?.naturalHeight || 300;
-      const rect = this.computeTargetRectFromAspectRatio(natW, natH);
+      // const rect = this.computeTargetRectFromAspectRatio(natW, natH);
+      const rect = this.computeTargetRect(natW, natH);
+
       this.positionImageEl(img, rect);
 
       // If preload is in progress, upgrade this slide as soon as it completes.

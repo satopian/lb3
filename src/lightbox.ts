@@ -752,22 +752,22 @@ export class Lightbox {
     // const fullResReady = cached?.complete && cached.naturalWidth > 0;
     // const hint = this.getDimensionHint(triggerEl!);
 
-let cached = this.preloadCache.get(src);
-let fullResReady = cached?.complete && cached.naturalWidth > 0;
+    let cached = this.preloadCache.get(src);
+    let fullResReady = cached?.complete && cached.naturalWidth > 0;
 
-if (!fullResReady) {
-  await this.loadImage(src);
+    if (!fullResReady) {
+      await this.loadImage(src);
 
-  // 読み込み中に閉じられた場合は中断
-  if (!this.state.isOpen || this.state.isClosing || this.state.currentSrc !== src) {
-    return;
-  }
+      // 読み込み中に閉じられた場合は中断
+      if (!this.state.isOpen || this.state.isClosing || this.state.currentSrc !== src) {
+        return;
+      }
 
-  cached = this.preloadCache.get(src);
-  fullResReady = cached?.complete && cached.naturalWidth > 0;
-}
+      cached = this.preloadCache.get(src);
+      fullResReady = cached?.complete && cached.naturalWidth > 0;
+    }
 
-const hint = this.getDimensionHint(triggerEl!);
+    const hint = this.getDimensionHint(triggerEl!);
 
     // Hidden, never-loaded thumbnail with no size info: there is nothing to
     // show or size against yet, so load first like a trigger-less open.
@@ -3268,6 +3268,7 @@ const hint = this.getDimensionHint(triggerEl!);
 
   private updateCursorState(): void {
     if (!this.imgEl) return;
+    if (this.chromeClose) this.chromeClose.style.display = this.isZoomable() ? '' : 'none';
     const img = this.imgEl;
     if (this.zoom.isDragging) {
       img.style.cursor = 'grabbing';
@@ -3314,20 +3315,25 @@ const hint = this.getDimensionHint(triggerEl!);
     this.chromeCaption = captionEl;
 
     // Close button
-    // const close = document.createElement('button');
-    // close.className = 'lightbox3-close';
-    // close.setAttribute('aria-label', 'Close');
-    // close.type = 'button';
-    // close.innerHTML =
-    //   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
-    // close.addEventListener('click', (e) => {
-    //   e.stopPropagation();
-    //   this.close();
-    // });
-    // close.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const close = document.createElement('button');
+    close.className = 'lightbox3-close';
+    close.setAttribute('aria-label', 'Close');
+    close.type = 'button';
+    close.innerHTML =
+      // '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+    close.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    close.addEventListener('pointerdown', (e) => e.stopPropagation());
+    //画像の子にしない
     // bar.appendChild(close);
-    // this.chromeClose = close;
-    // this.bindPressSpring(close);
+
+    this.overlay.appendChild(close);
+    close.style.display = 'none';
+    this.chromeClose = close;
+    this.bindPressSpring(close);
 
     // Stop clicks on the chrome bar (e.g. caption links) from reaching the
     // backdrop, which would close the lightbox.
@@ -3520,7 +3526,7 @@ const hint = this.getDimensionHint(triggerEl!);
     if (this.chromeClose) {
       const closeScale = this.getPressScale(this.chromeClose);
       this.chromeClose.style.transform = `scale(${closeScale})`;
-      this.chromeClose.style.pointerEvents = interactive ? '' : 'none';
+      // this.chromeClose.style.pointerEvents = interactive ? '' : 'none';
     }
   }
 
@@ -3689,8 +3695,8 @@ const hint = this.getDimensionHint(triggerEl!);
       const thumbImg = item.triggerEl.querySelector('img') as HTMLImageElement | null;
       const natW = thumbImg?.naturalWidth || 400;
       const natH = thumbImg?.naturalHeight || 300;
-      // const rect = this.computeTargetRectFromAspectRatio(natW, natH);
-      const rect = this.computeTargetRect(natW, natH);
+      const rect = this.computeTargetRectFromAspectRatio(natW, natH);
+      // const rect = this.computeTargetRect(natW, natH);
 
       this.positionImageEl(img, rect);
 

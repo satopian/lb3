@@ -3268,6 +3268,7 @@ export class Lightbox {
 
   private updateCursorState(): void {
     if (!this.imgEl) return;
+    //拡大率が画面を超える場合にのみ閉じるボタンを出すかどうか
     if (this.chromeClose) this.chromeClose.style.display = this.isZoomable() ? '' : 'none';
     const img = this.imgEl;
     if (this.zoom.isDragging) {

@@ -171,7 +171,7 @@ const PINCH_CLOSE_SCALE = 0.8; // Displayed scale below which pinch commits clos
 const PINCH_CLOSE_VELOCITY = -2; // Scale/s velocity that commits close regardless of scale
 const SLIDE_GAP = 16;
 const SWIPE_VELOCITY_THRESHOLD = 300;
-const SWIPE_DISTANCE_THRESHOLD = 0.3;
+// const SWIPE_DISTANCE_THRESHOLD = 0.3;
 const PRESS_SPRING: SpringConfig = { stiffness: 300, damping: 20, mass: 1 };
 
 // Wheel scroll thresholds
@@ -1617,20 +1617,11 @@ export class Lightbox {
     if (this.stripRafId === null) return;
     this.stopStripSpring();
 
-    const slideWidth = window.innerWidth + SLIDE_GAP;
-    if (Math.abs(this.stripOffset) > slideWidth / 2) {
-      // Past halfway — complete the navigation
-      const direction = (this.stripOffset < 0 ? 1 : -1) as 1 | -1;
-      if (this.canNavigate(direction)) {
-        // Adjust offset to preserve visual positions after recycling.
-        // completeNavigation does the index wrap; don't wrap again here.
-        this.stripOffset += direction * slideWidth;
-        this.completeNavigation(direction);
-        // completeNavigation resets stripOffset to 0, but we adjusted it above
-        // so the visual position is preserved. Re-apply the adjusted offset.
-      }
+    // 送ると決まっていれば、途中でも次の画像に確定する
+    if (this.pendingNavDirection !== null) {
+      this.completeNavigation(this.pendingNavDirection);
+      return;
     }
-    // stripOffset is now close to 0 (or exactly 0 after completeNavigation)
     this.applyStripOffset(this.stripOffset);
   }
 
@@ -2805,11 +2796,9 @@ export class Lightbox {
     // Reset swipe nav state immediately — spring animation is just visual follow-through
     this.swipeNav = this.defaultSwipeNavState();
 
-    const slideWidth = window.innerWidth + SLIDE_GAP;
-    const progress = Math.abs(offset) / slideWidth;
-
+    // 25px以上動かすか、すばやく払えば送る
     let shouldNavigate =
-      Math.abs(vx) > SWIPE_VELOCITY_THRESHOLD || progress > SWIPE_DISTANCE_THRESHOLD;
+      Math.abs(vx) > SWIPE_VELOCITY_THRESHOLD || Math.abs(offset) > 25;
 
     const direction = (offset < 0 ? 1 : -1) as 1 | -1;
 

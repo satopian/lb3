@@ -1,3 +1,4 @@
+/*! Lightbox3 v1.4.0 | (c) Lokesh Dhakar https://github.com/lokesh/lightbox3 | Customized (c) 2026 satopian https://github.com/satopian/lb3 | MIT License */
 /* ===== Lightbox3 ===== */
 
 .lightbox3-overlay {
@@ -58,13 +59,13 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0 -16px;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: rgba(255, 255, 255, 0.8);
+  width: 128px;              /* 32px から変更 */
+  height: 128px;             /* 32px から変更 */
+  margin: -32px 0 0 -32px;  /* 大きさの半分 */
+  border: 10px solid rgba(255, 255, 255, 0.2);  /* 線の太さ */
+  border-top-color: transparent;
   border-radius: 50%;
-  animation: lightbox3-spin 0.7s linear infinite;
+  animation: lightbox3-spin 1.8s linear infinite;  /* 0.7s から変更 */
 }
 
 @keyframes lightbox3-spin {
@@ -277,11 +278,40 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* @media (prefers-reduced-motion: reduce) {
   .lightbox3-image,
   .lightbox3-backdrop,
   .lightbox3-spinner {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+} */
+
+/* 画像切り替え時のスピナーは、0.3秒待ってから表示 */
+.lightbox3-slide .lightbox3-spinner {
+  animation:
+    lightbox3-spin 1.8s linear infinite,
+    lightbox3-spinner-show 0.2s 0.3s both;
 }
+
+@keyframes lightbox3-spinner-show {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 開く時のスピナー(オーバーレイの外、body に直接置く) */
+.lightbox3-spinner.lightbox3-spinner--page {
+  position: fixed;
+  z-index: 999999;
+  border-color: #888;            /* 白いページでも見えるグレー */
+  border-top-color: transparent; /* 切れ目 */
+  animation:
+    lightbox3-spin 1.8s linear infinite,
+    lightbox3-spinner-show 0.2s 0.3s both;
+}
+
+/* ペンやタッチでタップした時に、サムネイルが暗くなるのを防ぐ */
+[data-lightbox] {
+  -webkit-tap-highlight-color: transparent;
+}
+

@@ -5,23 +5,20 @@ import postcss from 'rollup-plugin-postcss';
 
 const input = 'src/index.ts';
 
-const basePlugins = [
-  resolve(),
-  typescript({ tsconfig: './tsconfig.json' }),
-  postcss({ extract: 'lightbox3.css', minimize: true }),
-];
+const banner = `/*!
+ * Lightbox3 v1.4.0 - for Petit Note
+ *
+ * Copyright (c) Lokesh Dhakar
+ * https://github.com/lokesh/lightbox3
+ *
+ * Customized by satopian, Copyright (c) 2026 satopian
+ * https://github.com/satopian/lb3
+ * https://github.com/satopian/Petit_Note
+ *
+ * MIT License
+ */`;
 
 export default [
-  // ESM bundle (for bundlers / npm)
-  {
-    input,
-    output: {
-      file: 'dist/lightbox3.esm.js',
-      format: 'es',
-      sourcemap: true,
-    },
-    plugins: basePlugins,
-  },
   // UMD bundle (for script tags / CDN)
   {
     input,
@@ -30,6 +27,7 @@ export default [
       format: 'umd',
       name: 'Lightbox3',
       sourcemap: true,
+      banner,
     },
     plugins: [
       resolve(),
@@ -45,6 +43,7 @@ export default [
       format: 'umd',
       name: 'Lightbox3',
       sourcemap: true,
+      banner,
     },
     plugins: [
       resolve(),

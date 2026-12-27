@@ -1,5 +1,5 @@
 import { springStep, SPRING_OPEN, SPRING_CLOSE } from './physics/spring';
-import type { SpringConfig, SpringState, SpringStepResult } from './physics/spring';
+import type { SpringConfig, SpringState } from './physics/spring';
 // Note: easing.ts is no longer used — all animations are rAF + spring physics
 
 export type LightboxEventType =
@@ -756,12 +756,23 @@ export class Lightbox {
     let fullResReady = cached?.complete && cached.naturalWidth > 0;
 
     if (!fullResReady) {
+      // 先に背景を暗くして、その上にスピナーを出す
+      this.createOverlay('');
+      const loadingOverlay = this.overlay;
+      this.imgEl!.style.visibility = 'hidden';
+      this.backdrop!.style.opacity = '1';
+      this.backdrop!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+      document.addEventListener('keydown', this.handleKeydown);
+
+      const spinner = document.createElement('div');
+      spinner.className = 'lightbox3-spinner';
+      this.currentSlideEl!.appendChild(spinner);
+
       await this.loadImage(src);
+      spinner.remove();
 
       // 読み込み中に閉じられた場合は中断
-      if (!this.state.isOpen || this.state.isClosing || this.state.currentSrc !== src) {
-        return;
-      }
+      if (this.overlay !== loadingOverlay || this.state.isClosing) return;
 
       cached = this.preloadCache.get(src);
       fullResReady = cached?.complete && cached.naturalWidth > 0;
@@ -781,7 +792,14 @@ export class Lightbox {
       : thumbRect;
 
     // this.createOverlay(thumbSrc || src);
-    this.createOverlay(src);
+    // 画像の読み込み前に、背景はすでに暗くなっている
+    const alreadyDark = !!this.overlay;
+    if (alreadyDark) {
+      this.imgEl!.src = src;
+      this.imgEl!.style.visibility = '';
+    } else {
+      this.createOverlay(src);
+    }
     this.createChrome();
     this.computeChromeDrift(
       originRect.x + originRect.width / 2,
@@ -828,14 +846,16 @@ export class Lightbox {
     this.zoom.naturalHeight = natH;
 
     // Compute the FLIP transform: what transform makes the image look like it's at thumbRect?
-    const flipX = originRect.x + originRect.width / 2 - (targetRect.x + targetRect.width / 2);
-    const flipY = originRect.y + originRect.height / 2 - (targetRect.y + targetRect.height / 2);
+    //フェードアウトしながらクローズする仕様変更にともない不必要になった定数をコメントアウト
+    // const flipX = originRect.x + originRect.width / 2 - (targetRect.x + targetRect.width / 2);
+    // const flipY = originRect.y + originRect.height / 2 - (targetRect.y + targetRect.height / 2);
 
     // Compute FLIP scale and crop insets (handles CSS cover + server-side crop).
     // The center origin is a point, so it scales up from 0 with no crop.
-    const { flipScale, hasCrop } = fromCenter
-      ? { flipScale: 0, hasCrop: false }
-      : this.computeFlipCrop(thumbRect, targetRect, triggerEl!, false);
+    //フェードアウトしながらクローズを追加する過程で不必要に
+    // const { flipScale, hasCrop } = fromCenter
+    //   ? { flipScale: 0, hasCrop: false }
+    //   : this.computeFlipCrop(thumbRect, targetRect, triggerEl!, false);
 
     // Start full-res load immediately so it continues regardless of animation interrupts
     // if (thumbSrc && thumbSrc !== src) {
@@ -855,38 +875,32 @@ export class Lightbox {
 
     // Start spring from FLIP position → identity.
     // onEarlyComplete fires when visually done (opacity ≈ 1) — clears isAnimating
-    // so dismiss tracking isn't blocked, but the spring keeps bouncing visually.
-    const openVisuallyDone = (s: AnimState) => s.opacity > 0.99;
-    this.animateSpring(
-      {
-        translateX: flipX,
-        translateY: flipY,
-        scale: flipScale,
-        opacity: 0,
-        crop: hasCrop ? 1 : 0,
-        borderRadius: this.thumbBorderRadius,
-      },
-      {
-        translateX: 0,
-        translateY: 0,
-        scale: 1,
-        opacity: 1,
-        crop: 0,
-        borderRadius: this.getTargetBorderRadius(),
-      },
-      this.opts.springOpen,
-      () => {
-        this.state.isAnimating = false;
-        this.updateCursorState();
-        this.emit('opened');
-      },
-      undefined,
-      undefined,
-      undefined,
-      openVisuallyDone,
+    // so dismiss tracking isn't blocked, but the spring keeps bouncing visually.    // Luminous と同じ時間と動き(180ms ease-out)
+    const overlay = this.overlay!;
+    this.applyAnimState(this.imgEl!, this.backdrop!, {
+      translateX: 0,
+      translateY: 0,
+      scale: 1,
+      opacity: 1,
+      crop: 0,
+      borderRadius: this.getTargetBorderRadius(),
+    });
+    const timing: KeyframeAnimationOptions = { duration: 150, easing: 'ease-out' };
+    overlay.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    const zoomIn = this.imgEl!.animate(
+      [
+        { opacity: 0, transform: 'scale(0.5)' },
+        { opacity: 1, transform: 'scale(1)' },
+      ],
+      timing,
     );
+    zoomIn.onfinish = () => {
+      if (this.overlay !== overlay || this.state.isClosing) return;
+      this.state.isAnimating = false;
+      this.updateCursorState();
+      this.emit('opened');
+    };
   }
-
   private openTextLink(triggerEl: HTMLElement | null, src: string): void {
     const cached = this.preloadCache.get(src);
     const fullResReady = cached?.complete && cached.naturalWidth > 0;
@@ -1038,98 +1052,98 @@ export class Lightbox {
     }
   }
 
-  private swapToFullRes(src: string): void {
-    this.loadImage(src).then((size) => {
-      if (!this.imgEl || this.state.currentSrc !== src) return;
-      // Full-res loaded after close started — don't reposition the image
-      if (this.state.isClosing || !this.state.isOpen) return;
+  // private swapToFullRes(src: string): void {
+  //   this.loadImage(src).then((size) => {
+  //     if (!this.imgEl || this.state.currentSrc !== src) return;
+  //     // Full-res loaded after close started — don't reposition the image
+  //     if (this.state.isClosing || !this.state.isOpen) return;
 
-      this.imgEl.src = src;
-      this.zoom.naturalWidth = size.width;
-      this.zoom.naturalHeight = size.height;
+  //     this.imgEl.src = src;
+  //     this.zoom.naturalWidth = size.width;
+  //     this.zoom.naturalHeight = size.height;
 
-      if (!this.zoom.zoomed) {
-        const targetRect = this.computeTargetRect(size.width, size.height);
-        const currentRect = this.zoom.fitRect;
+  //     if (!this.zoom.zoomed) {
+  //       const targetRect = this.computeTargetRect(size.width, size.height);
+  //       const currentRect = this.zoom.fitRect;
 
-        // If size/position changed meaningfully, spring-animate the transition
-        const dx = Math.abs(targetRect.x - currentRect.x);
-        const dy = Math.abs(targetRect.y - currentRect.y);
-        const dw = Math.abs(targetRect.width - currentRect.width);
-        const dh = Math.abs(targetRect.height - currentRect.height);
+  //       // If size/position changed meaningfully, spring-animate the transition
+  //       const dx = Math.abs(targetRect.x - currentRect.x);
+  //       const dy = Math.abs(targetRect.y - currentRect.y);
+  //       const dw = Math.abs(targetRect.width - currentRect.width);
+  //       const dh = Math.abs(targetRect.height - currentRect.height);
 
-        if (dx > 1 || dy > 1 || dw > 1 || dh > 1) {
-          this.animateFitTransition(currentRect, targetRect);
-        } else {
-          this.zoom.fitRect = targetRect;
-          this.positionImage(targetRect);
-        }
-      }
+  //       if (dx > 1 || dy > 1 || dw > 1 || dh > 1) {
+  //         this.animateFitTransition(currentRect, targetRect);
+  //       } else {
+  //         this.zoom.fitRect = targetRect;
+  //         this.positionImage(targetRect);
+  //       }
+  //     }
 
-      this.updateCursorState();
-    });
-  }
+  //     this.updateCursorState();
+  //   });
+  // }
 
   /** Spring-animate the image from one fit rect to another (aspect ratio change). */
-  private animateFitTransition(from: DOMRect, to: DOMRect): void {
-    this.stopFitTransition();
+  // private animateFitTransition(from: DOMRect, to: DOMRect): void {
+  //   this.stopFitTransition();
 
-    if (this.reducedMotion) {
-      this.zoom.fitRect = to;
-      this.positionImage(to);
-      return;
-    }
+  //   if (this.reducedMotion) {
+  //     this.zoom.fitRect = to;
+  //     this.positionImage(to);
+  //     return;
+  //   }
 
-    const img = this.imgEl!;
-    const config = PAN_SPRING; // Soft spring for a gentle settle
-    const springs = {
-      x: { position: from.x, velocity: 0, settled: false } as SpringStepResult,
-      y: { position: from.y, velocity: 0, settled: false } as SpringStepResult,
-      w: { position: from.width, velocity: 0, settled: false } as SpringStepResult,
-      h: { position: from.height, velocity: 0, settled: false } as SpringStepResult,
-    };
+  //   const img = this.imgEl!;
+  //   const config = PAN_SPRING; // Soft spring for a gentle settle
+  //   const springs = {
+  //     x: { position: from.x, velocity: 0, settled: false } as SpringStepResult,
+  //     y: { position: from.y, velocity: 0, settled: false } as SpringStepResult,
+  //     w: { position: from.width, velocity: 0, settled: false } as SpringStepResult,
+  //     h: { position: from.height, velocity: 0, settled: false } as SpringStepResult,
+  //   };
 
-    let lastTime = performance.now();
+  //   let lastTime = performance.now();
 
-    const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.064);
-      lastTime = now;
+  //   const tick = (now: number) => {
+  //     const dt = Math.min((now - lastTime) / 1000, 0.064);
+  //     lastTime = now;
 
-      springs.x = springStep(config, springs.x, to.x, dt);
-      springs.y = springStep(config, springs.y, to.y, dt);
-      springs.w = springStep(config, springs.w, to.width, dt);
-      springs.h = springStep(config, springs.h, to.height, dt);
+  //     springs.x = springStep(config, springs.x, to.x, dt);
+  //     springs.y = springStep(config, springs.y, to.y, dt);
+  //     springs.w = springStep(config, springs.w, to.width, dt);
+  //     springs.h = springStep(config, springs.h, to.height, dt);
 
-      Object.assign(img.style, {
-        left: `${springs.x.position}px`,
-        top: `${springs.y.position}px`,
-        width: `${springs.w.position}px`,
-        height: `${springs.h.position}px`,
-      });
+  //     Object.assign(img.style, {
+  //       left: `${springs.x.position}px`,
+  //       top: `${springs.y.position}px`,
+  //       width: `${springs.w.position}px`,
+  //       height: `${springs.h.position}px`,
+  //     });
 
-      const settled =
-        springs.x.settled && springs.y.settled && springs.w.settled && springs.h.settled;
+  //     const settled =
+  //       springs.x.settled && springs.y.settled && springs.w.settled && springs.h.settled;
 
-      if (settled) {
-        this.zoom.fitRect = to;
-        this.positionImage(to);
-        this.fitRafId = null;
-        return;
-      }
+  //     if (settled) {
+  //       this.zoom.fitRect = to;
+  //       this.positionImage(to);
+  //       this.fitRafId = null;
+  //       return;
+  //     }
 
-      // Keep fitRect in sync so zoom/pan reads live values
-      this.zoom.fitRect = new DOMRect(
-        springs.x.position,
-        springs.y.position,
-        springs.w.position,
-        springs.h.position,
-      );
+  //     // Keep fitRect in sync so zoom/pan reads live values
+  //     this.zoom.fitRect = new DOMRect(
+  //       springs.x.position,
+  //       springs.y.position,
+  //       springs.w.position,
+  //       springs.h.position,
+  //     );
 
-      this.fitRafId = requestAnimationFrame(tick);
-    };
+  //     this.fitRafId = requestAnimationFrame(tick);
+  //   };
 
-    this.fitRafId = requestAnimationFrame(tick);
-  }
+  //   this.fitRafId = requestAnimationFrame(tick);
+  // }
 
   private stopFitTransition(): void {
     if (this.fitRafId !== null) {
@@ -1219,6 +1233,12 @@ export class Lightbox {
       return false;
     };
 
+    //フェードアウトしながらクローズする
+    if (this.imgEl) {
+      this.fadeClose();
+      return;
+    }
+
     const currentBR = this.getTargetBorderRadius();
 
     // No visible thumbnail — scale down into the viewport center, the reverse
@@ -1271,6 +1291,29 @@ export class Lightbox {
       closeWhenInvisible,
     );
   }
+  /** 元の場所へ戻さず、その場でフェードアウトして閉じる */
+  private fadeClose(translateX = 0, translateY = 0, scale = 1, _opacity = 1): void {
+    this.stopSpring();
+    const overlay = this.overlay!;
+    const timing: KeyframeAnimationOptions = {
+      duration: 250,
+      easing: 'ease-in',
+      direction: 'reverse',
+      fill: 'both',
+    };
+    const move = `translate(${translateX}px, ${translateY}px)`;
+    overlay.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    const zoomOut = this.imgEl!.animate(
+      [
+        { opacity: 0, transform: `${move} scale(${scale * 0.5})` },
+        { opacity: 1, transform: `${move} scale(${scale})` },
+      ],
+      timing,
+    );
+    zoomOut.onfinish = () => {
+      if (this.overlay === overlay) this.finishClose();
+    };
+  }
 
   private finishClose(): void {
     this.debugLog('finishClose');
@@ -1287,7 +1330,8 @@ export class Lightbox {
     document.removeEventListener('keydown', this.handleKeydown);
 
     if (this.previouslyFocusedEl) {
-      this.previouslyFocusedEl.focus();
+      //閉じる時にスクロール位置を変更しない
+      this.previouslyFocusedEl.focus({ preventScroll: true });
       this.previouslyFocusedEl = null;
     }
 
@@ -1543,42 +1587,16 @@ export class Lightbox {
     this.stopFitTransition();
 
     const item = this.gallery[this.currentIndex];
-    if (!item || !this.imgEl) return;
+    const img = this.imgEl;
+    if (!item || !img) return;
 
-    // Check preload cache first
-    const cached = this.preloadCache.get(item.src);
-    const fullResReady = cached?.complete && cached.naturalWidth > 0;
-
-    // Also check if the slide's img element already has full-res loaded
-    // (e.g. preload finished during strip animation and upgraded the adjacent slide)
-    const imgHasFullRes =
-      this.imgEl.src === item.src && this.imgEl.complete && this.imgEl.naturalWidth > 0;
-
-    if (fullResReady || imgHasFullRes) {
-      const natW = fullResReady ? cached!.naturalWidth : this.imgEl.naturalWidth;
-      const natH = fullResReady ? cached!.naturalHeight : this.imgEl.naturalHeight;
-      this.zoom.naturalWidth = natW;
-      this.zoom.naturalHeight = natH;
-      this.zoom.fitRect = this.computeTargetRect(natW, natH);
-      this.imgEl.src = item.src;
+    if (img.getAttribute('src') !== item.src) {
+      this.showWhenLoaded(img, item.src);
+    } else if (img.complete && img.naturalWidth > 0) {
+      this.zoom.naturalWidth = img.naturalWidth;
+      this.zoom.naturalHeight = img.naturalHeight;
+      this.zoom.fitRect = this.computeTargetRect(img.naturalWidth, img.naturalHeight);
       this.positionImage(this.zoom.fitRect);
-    } else {
-      const hint = this.getDimensionHint(item.triggerEl);
-      if (hint) {
-        this.zoom.naturalWidth = hint.w;
-        this.zoom.naturalHeight = hint.h;
-        this.zoom.fitRect = this.computeTargetRect(hint.w, hint.h);
-      } else {
-        const thumbImg = item.triggerEl.querySelector('img') as HTMLImageElement | null;
-        const natW = thumbImg?.naturalWidth || 400;
-        const natH = thumbImg?.naturalHeight || 300;
-        this.zoom.naturalWidth = natW;
-        this.zoom.naturalHeight = natH;
-        this.zoom.fitRect = this.computeTargetRectFromAspectRatio(natW, natH);
-        // this.zoom.fitRect = this.computeTargetRect(natW, natH);
-      }
-      this.positionImage(this.zoom.fitRect);
-      this.swapToFullRes(item.src);
     }
 
     // Apply border-radius to the new current image (previous image had it from
@@ -2478,6 +2496,12 @@ export class Lightbox {
     const { offsetX, offsetY, scale, opacity } = this.dismiss;
     this.dismiss = this.defaultDismissState();
 
+    // フェードアウトしながらクローズ
+    if (this.imgEl) {
+      this.fadeClose(offsetX, offsetY, scale, opacity);
+      return;
+    }
+
     const thumbRect = this.state.triggerEl ? this.getThumbRect(this.state.triggerEl) : null;
     const currentBR = this.getTargetBorderRadius();
 
@@ -2991,6 +3015,11 @@ export class Lightbox {
     this.zoom.panY = 0;
     this.zoom.zoomed = false;
 
+    // フェードアウトしながらクローズ
+    if (this.imgEl) {
+      this.fadeClose(panX, panY, scale, opacity);
+      return;
+    }
     const thumbRect = this.state.triggerEl ? this.getThumbRect(this.state.triggerEl) : null;
     const currentBR = this.getTargetBorderRadius();
 
@@ -3324,7 +3353,7 @@ export class Lightbox {
     close.type = 'button';
     close.innerHTML =
       // '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
     close.addEventListener('click', (e) => {
       e.stopPropagation();
       this.close();
@@ -3434,7 +3463,7 @@ export class Lightbox {
    * so elements appear to launch from / return to the thumbnail location.
    */
   private computeChromeDrift(originX: number, originY: number): void {
-    const CHROME_DRIFT = 0.05;
+    const CHROME_DRIFT = 0; // 0.05 から変更
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
@@ -3686,45 +3715,36 @@ export class Lightbox {
   private setupSlideImage(img: HTMLImageElement, item: GalleryItem): void {
     const br = this.getTargetBorderRadius();
     img.style.borderRadius = br > 0 ? `${br}px` : '';
-    const cached = this.preloadCache.get(item.src);
-    const fullResReady = cached?.complete && cached.naturalWidth > 0;
-
-    if (fullResReady) {
-      img.src = item.src;
-      const rect = this.computeTargetRect(cached!.naturalWidth, cached!.naturalHeight);
-      this.positionImageEl(img, rect);
-    } else {
-      img.src = item.thumbSrc || item.src;
-      const thumbImg = item.triggerEl.querySelector('img') as HTMLImageElement | null;
-      const natW = thumbImg?.naturalWidth || 400;
-      const natH = thumbImg?.naturalHeight || 300;
-      const rect = this.computeTargetRectFromAspectRatio(natW, natH);
-      // const rect = this.computeTargetRect(natW, natH);
-
-      this.positionImageEl(img, rect);
-
-      // If preload is in progress, upgrade this slide as soon as it completes.
-      // Both listeners are `once` and tear down their sibling, so a failed load
-      // can't leave this slide element attached to the long-lived cache entry —
-      // a looping gallery creates slides without bound.
-      if (cached && !cached.complete) {
-        const onLoad = () => {
-          cached.removeEventListener('error', onError);
-          if (this.state.isClosing || !this.state.isOpen) return;
-          // Only upgrade if this img is still an adjacent slide (not yet current)
-          if ((img === this.prevSlideImg || img === this.nextSlideImg) && cached.naturalWidth > 0) {
-            img.src = item.src;
-            const fullRect = this.computeTargetRect(cached.naturalWidth, cached.naturalHeight);
-            this.positionImageEl(img, fullRect);
-          }
-        };
-        const onError = () => cached.removeEventListener('load', onLoad);
-        cached.addEventListener('load', onLoad, { once: true });
-        cached.addEventListener('error', onError, { once: true });
-      }
-    }
+    this.showWhenLoaded(img, item.src);
   }
+  /** 読み込めるまで隠しておき、本来の大きさが分かってから表示する */
+  private showWhenLoaded(img: HTMLImageElement, src: string): void {
+    img.style.visibility = 'hidden';
 
+    const slide = img.parentElement!;
+    slide.querySelector('.lightbox3-spinner')?.remove(); // 二重に出さない
+    const loader = document.createElement('div');
+    loader.className = 'lightbox3-spinner';
+    slide.appendChild(loader);
+
+    img.onerror = () => loader.remove();
+    img.onload = () => {
+      loader.remove();
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const rect = this.computeTargetRect(w, h);
+      this.positionImageEl(img, rect);
+      img.style.visibility = '';
+      if (img === this.imgEl) {
+        this.zoom.naturalWidth = w;
+        this.zoom.naturalHeight = h;
+        this.zoom.fitRect = rect;
+        this.updateCursorState();
+        this.updateChromeVisuals();
+      }
+    };
+    img.src = src;
+  }
   /** Position an image element at the given rect. */
   private positionImageEl(img: HTMLImageElement, rect: DOMRect): void {
     Object.assign(img.style, {

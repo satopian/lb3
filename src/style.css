@@ -61,24 +61,45 @@
   left: 50%;
   width: 128px;
   height: 128px;
-  margin: -64px 0 0 -64px; /* 大きさの半分 */
-  animation: lightbox3-spin 1.6s linear infinite;
+  margin: -64px 0 0 -64px;
+  animation: lightbox3-spin 1.8s linear infinite;
 }
 
 .lightbox3-spinner::before,
 .lightbox3-spinner::after {
   content: "";
   position: absolute;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3); /* 色と薄さ */
+  background: rgba(255, 255, 255, 0.3);
+  animation: lightbox3-swap 3.6s ease-in-out infinite;
 }
 
-/* 小さい円(約24px) */
 .lightbox3-spinner::before {
-  left: 23.75%;
-  top: 24.4%;
-  width: 18.75%;
-  height: 18.75%;
+  left: 13px;
+  top: 13px;
+}
+
+.lightbox3-spinner::after {
+  left: 62px;
+  top: 62px;
+  animation-delay: -1.8s;
+}
+
+@keyframes lightbox3-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lightbox3-swap {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.32);
+  }
 }
 
 /* 大きい円(約56px) */

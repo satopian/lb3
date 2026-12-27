@@ -83,11 +83,12 @@
   align-items: center;
   gap: 12px;
   padding: 6px 6px 6px 18px;
-  background: var(--lb-chrome-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: var(--lb-chrome-border-radius);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  /* background: var(--lb-chrome-bg); */
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  /* border-radius: var(--lb-chrome-border-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); */
   color: var(--lb-chrome-text);
   font-size: var(--lb-chrome-font-size);
   font-weight: 500;

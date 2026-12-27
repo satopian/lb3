@@ -3271,7 +3271,7 @@ export class Lightbox {
   private updateCursorState(): void {
     if (!this.imgEl) return;
     //拡大率が画面を超える場合にのみ閉じるボタンを出すかどうか
-    if (this.chromeClose) this.chromeClose.style.display = this.isZoomable() ? '' : 'none';
+    // if (this.chromeClose) this.chromeClose.style.display = this.isZoomable() ? '' : 'none';
     const img = this.imgEl;
     if (this.zoom.isDragging) {
       img.style.cursor = 'grabbing';
@@ -3324,7 +3324,7 @@ export class Lightbox {
     close.type = 'button';
     close.innerHTML =
       // '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
     close.addEventListener('click', (e) => {
       e.stopPropagation();
       this.close();
@@ -3334,7 +3334,7 @@ export class Lightbox {
     // bar.appendChild(close);
 
     this.overlay.appendChild(close);
-    close.style.display = 'none';
+    // close.style.display = 'none';
     this.chromeClose = close;
     this.bindPressSpring(close);
 

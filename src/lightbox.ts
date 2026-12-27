@@ -1961,11 +1961,9 @@ export class Lightbox {
 
   private getTapZoomScale(): number {
     const { fitRect, naturalWidth } = this.zoom;
-    const nativeScale = naturalWidth / fitRect.width;
-    // 3× fit ensures a perceptible jump; cap at native so we never upscale
-    return Math.min(Math.max(nativeScale, 2), 3);
+    // クリックで等倍にする
+    return Math.max(naturalWidth / fitRect.width, 1);
   }
-
   /**
    * Ceiling for pinch-to-zoom. Unlike tap zoom, pinch is not gated by
    * isZoomable() — a pinch that refuses to move reads as broken, so the floor
@@ -1974,8 +1972,8 @@ export class Lightbox {
    */
   private getMaxZoomScale(): number {
     const { fitRect, naturalWidth } = this.zoom;
-    const nativeScale = naturalWidth / fitRect.width;
-    return Math.max(nativeScale, 2);
+    // 拡大の上限は等倍
+    return Math.max(naturalWidth / fitRect.width, 1);
   }
 
   private zoomIn(clickX: number, clickY: number): void {

@@ -1806,9 +1806,11 @@ export class Lightbox {
 
       // Early completion: sub-pixel position + low velocity means visually done.
       // Without this, the spring long tail adds ~500ms of imperceptible creep.
+      // 移動先を通り過ぎたら、そこで止める(行き過ぎて戻る動きをなくす)
+      const passed = fromX !== toX && (result.position - toX) * (fromX - toX) <= 0;
       const earlyDone = Math.abs(result.position - toX) < 1 && Math.abs(result.velocity) < 5;
-
-      if (result.settled || earlyDone) {
+      //passedを追加
+      if (passed || result.settled || earlyDone) {
         this.stripOffset = toX;
         this.applyStripOffset(toX);
         this.debugLog('stripRaf settled');
@@ -3322,7 +3324,7 @@ export class Lightbox {
     close.type = 'button';
     close.innerHTML =
       // '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
     close.addEventListener('click', (e) => {
       e.stopPropagation();
       this.close();

@@ -59,13 +59,34 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 128px;              /* 32px から変更 */
-  height: 128px;             /* 32px から変更 */
-  margin: -32px 0 0 -32px;  /* 大きさの半分 */
-  border: 10px solid rgba(255, 255, 255, 0.2);  /* 線の太さ */
-  border-top-color: transparent;
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px; /* 大きさの半分 */
+  animation: lightbox3-spin 1.6s linear infinite;
+}
+
+.lightbox3-spinner::before,
+.lightbox3-spinner::after {
+  content: "";
+  position: absolute;
   border-radius: 50%;
-  animation: lightbox3-spin 1.8s linear infinite;  /* 0.7s から変更 */
+  background: rgba(255, 255, 255, 0.3); /* 色と薄さ */
+}
+
+/* 小さい円(約24px) */
+.lightbox3-spinner::before {
+  left: 23.75%;
+  top: 24.4%;
+  width: 18.75%;
+  height: 18.75%;
+}
+
+/* 大きい円(約56px) */
+.lightbox3-spinner::after {
+  left: 47.5%;
+  top: 47.5%;
+  width: 43.75%;
+  height: 43.75%;
 }
 
 @keyframes lightbox3-spin {
@@ -290,7 +311,7 @@
 /* 画像切り替え時のスピナーは、0.3秒待ってから表示 */
 .lightbox3-slide .lightbox3-spinner {
   animation:
-    lightbox3-spin 1.8s linear infinite,
+    lightbox3-spin 1.6s linear infinite,
     lightbox3-spinner-show 0.2s 0.3s both;
 }
 
@@ -306,7 +327,7 @@
   border-color: #888;            /* 白いページでも見えるグレー */
   border-top-color: transparent; /* 切れ目 */
   animation:
-    lightbox3-spin 1.8s linear infinite,
+    lightbox3-spin 1.6s linear infinite,
     lightbox3-spinner-show 0.2s 0.3s both;
 }
 

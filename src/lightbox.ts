@@ -2456,12 +2456,10 @@ export class Lightbox {
 
     const { vx, vy } = this.computeVelocity();
 
-    // iOS-style: dismiss is the default once the gesture activates.
-    // Snap back only if the user deliberately returned the image to center.
+    // 30px以上動かしたときだけ閉じる。足りなければ元に戻す
     const dist = Math.hypot(this.dismiss.offsetX, this.dismiss.offsetY);
-    const speed = Math.hypot(vx, vy);
 
-    if (dist < 5 && speed < 50) {
+    if (dist < 30) {
       this.dismissSnapBack(vx, vy);
     } else {
       this.dismissClose(vx, vy);

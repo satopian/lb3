@@ -755,14 +755,18 @@ export class Lightbox {
     let cached = this.preloadCache.get(src);
     let fullResReady = cached?.complete && cached.naturalWidth > 0;
 
-    if (!fullResReady) {
+    const needsLoad = !fullResReady;
+
+    this.createOverlay('');
+    const openingOverlay = this.overlay;
+    const img = this.imgEl!;
+    img.style.visibility = 'hidden';
+    document.addEventListener('keydown', this.handleKeydown);
+
+    if (needsLoad) {
       // 先に背景を暗くして、その上にスピナーを出す
-      this.createOverlay('');
-      const loadingOverlay = this.overlay;
-      this.imgEl!.style.visibility = 'hidden';
       this.backdrop!.style.opacity = '1';
       this.backdrop!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-      document.addEventListener('keydown', this.handleKeydown);
 
       const spinner = document.createElement('div');
       spinner.className = 'lightbox3-spinner';
@@ -772,40 +776,29 @@ export class Lightbox {
       spinner.remove();
 
       // 読み込み中に閉じられた場合は中断
-      if (this.overlay !== loadingOverlay || this.state.isClosing) return;
+      if (this.overlay !== openingOverlay || this.state.isClosing) return;
 
       cached = this.preloadCache.get(src);
       fullResReady = cached?.complete && cached.naturalWidth > 0;
     }
 
-    const hint = this.getDimensionHint(triggerEl!);
+    // 画像の展開(デコード)が終わってから表示する
+    img.src = src;
+    await img.decode().catch(() => {});
+    if (this.overlay !== openingOverlay || this.state.isClosing) return;
+    img.style.visibility = '';
 
-    // Hidden, never-loaded thumbnail with no size info: there is nothing to
-    // show or size against yet, so load first like a trigger-less open.
-    if (fromCenter && !fullResReady && !hint && !thumbImg!.naturalWidth) {
-      this.openTextLink(null, src);
-      return;
-    }
+    const hint = this.getDimensionHint(triggerEl!);
 
     const originRect = fromCenter
       ? new DOMRect(window.innerWidth / 2, window.innerHeight / 2, 0, 0)
       : thumbRect;
 
-    // this.createOverlay(thumbSrc || src);
-    // 画像の読み込み前に、背景はすでに暗くなっている
-    const alreadyDark = !!this.overlay;
-    if (alreadyDark) {
-      this.imgEl!.src = src;
-      this.imgEl!.style.visibility = '';
-    } else {
-      this.createOverlay(src);
-    }
     this.createChrome();
     this.computeChromeDrift(
       originRect.x + originRect.width / 2,
       originRect.y + originRect.height / 2,
     );
-    document.addEventListener('keydown', this.handleKeydown);
     // 表示後にサムイルを非表示にするかどうか
     // this.setThumbVisibility(false);
 
@@ -886,7 +879,7 @@ export class Lightbox {
       borderRadius: this.getTargetBorderRadius(),
     });
     const timing: KeyframeAnimationOptions = { duration: 150, easing: 'ease-out' };
-    overlay.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    if (!needsLoad) overlay.animate([{ opacity: 0 }, { opacity: 1 }], timing);
     const zoomIn = this.imgEl!.animate(
       [
         { opacity: 0, transform: 'scale(0.5)' },
@@ -2795,8 +2788,7 @@ export class Lightbox {
     this.swipeNav = this.defaultSwipeNavState();
 
     // 25px以上動かすか、すばやく払えば送る
-    let shouldNavigate =
-      Math.abs(vx) > SWIPE_VELOCITY_THRESHOLD || Math.abs(offset) > 25;
+    let shouldNavigate = Math.abs(vx) > SWIPE_VELOCITY_THRESHOLD || Math.abs(offset) > 25;
 
     const direction = (offset < 0 ? 1 : -1) as 1 | -1;
 

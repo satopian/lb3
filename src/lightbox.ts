@@ -318,6 +318,7 @@ export class Lightbox {
     this.handlePointerUp = this.handlePointerUp.bind(this);
     this.handleWheel = this.handleWheel.bind(this);
     this.close = this.close.bind(this);
+    this.handleResize = this.handleResize.bind(this);
 
     this.attach();
   }
@@ -3633,6 +3634,7 @@ export class Lightbox {
     overlay.appendChild(backdrop);
     overlay.appendChild(strip);
     document.body.appendChild(overlay);
+    window.addEventListener('resize', this.handleResize);
 
     this.overlay = overlay;
     this.backdrop = backdrop;
@@ -3746,6 +3748,7 @@ export class Lightbox {
   }
 
   private removeOverlay(): void {
+    window.removeEventListener('resize', this.handleResize);
     if (this.overlay) {
       this.overlay.remove();
       this.overlay = null;
@@ -3769,6 +3772,37 @@ export class Lightbox {
         this.pressRafId = null;
       }
     }
+  }
+
+  /** 画面の大きさや向きが変わったら、画像の大きさと位置を計算し直す */
+  private handleResize(): void {
+    if (!this.imgEl || this.state.isClosing) return;
+    this.forceCompleteStripAnimation();
+
+    // 拡大中なら、画面に収まる表示に戻す
+    if (this.zoom.zoomed || this.zoom.scale !== 1) {
+      this.stopSpring();
+      this.zoom.scale = 1;
+      this.zoom.panX = 0;
+      this.zoom.panY = 0;
+      this.zoom.zoomed = false;
+      this.zoom.zoomingOut = false;
+      this.state.isAnimating = false;
+      this.applyPanTransform();
+      this.animateChrome(0);
+    }
+
+    const slideWidth = window.innerWidth + SLIDE_GAP;
+    if (this.prevSlideEl) this.prevSlideEl.style.left = `${-slideWidth}px`;
+    if (this.nextSlideEl) this.nextSlideEl.style.left = `${slideWidth}px`;
+
+    for (const img of [this.imgEl, this.prevSlideImg, this.nextSlideImg]) {
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      const rect = this.computeTargetRect(img.naturalWidth, img.naturalHeight);
+      this.positionImageEl(img, rect);
+      if (img === this.imgEl) this.zoom.fitRect = rect;
+    }
+    this.updateCursorState();
   }
 
   private positionImage(rect: DOMRect): void {
